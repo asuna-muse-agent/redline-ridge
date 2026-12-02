@@ -625,8 +625,8 @@ function loop(now) {
 /** Screenshot staging: build the scene, drive it forward, paint twice, flag ready. */
 function runShot() {
   const name = shotName || 'race';
-  const shotTrack = name === 'drift' ? 'neon-yard' : 'ridge-pass';
-  const shotCar = name === 'drift' ? 'wasp' : 'comet';
+  const shotTrack = name === 'grid' ? 'neon-yard' : 'ridge-pass';
+  const shotCar = name === 'grid' ? 'wasp' : 'comet';
   trackId = shotTrack;
   carId = shotCar;
   race = createRace(shotTrack, shotCar, 'gp');
@@ -637,11 +637,36 @@ function runShot() {
     buildTitleMenu();
     showOnly('menu-title');
     hud.hide();
+  } else if (result.screen === 'countdown') {
+    // The start: six cars on the grid under the countdown lights. Shot
+    // from a broadcast side angle so the whole grid reads, not from the
+    // chase camera — the rivals are invisible from behind at night.
+    screen = 'countdown';
+    countdownT = 0.2;
+    countdownStep = 0;
+    showOnly(null);
+    hud.show();
+    hud.countdown('3');
+    raceTime = 0;
+    score = 0;
+    updateHud();
+    const gp = race.player;
+    const gfx = Math.sin(gp.angle);
+    const gfz = Math.cos(gp.angle);
+    // Side-on to the grid: 38 m out, 12 m up, looking at the grid's middle,
+    // so all six cars fit inside the frame above the roadside towers.
+    renderer.camera.position.set(gp.x + gfx * 15 + gfz * 38, gp.y + 12, gp.z + gfz * 15 - gfx * 38);
+    renderer.camera.lookAt(gp.x + gfx * 18, gp.y + 1, gp.z + gfz * 18);
+    renderer.camera.fov = 62;
+    renderer.camera.updateProjectionMatrix();
   } else if (result.screen === 'results') {
     raceTime = result.raceSeconds || 200;
     score = Math.round(race.player.driftPoints);
     const places = positions(race.cars);
     const place = places.findIndex((p) => p.isPlayer) + 1;
+    // The shot path skips finishRace, which is what banks the winnings —
+    // credit them here so the results line reads the post-race balance.
+    credits = winningsForPlace(place - 1);
     screen = 'results';
     showResults({ places, place, raceMs: raceTime * 1000, winnings: winningsForPlace(place - 1), cleanBonus: 0, medal: '' });
     $('results-title').textContent = place === 1 ? 'YOU WIN THE RACE' : `FINISHED ${place} — ${TRACKS.find((t) => t.id === trackId).name}`;
@@ -653,17 +678,27 @@ function runShot() {
     score = Math.round(race.player.driftPoints + race.player.pendingDrift);
     syncMeshes();
     updateHud();
-    if (name === 'drift') hud.message('NIGHT DRIFT', 'nitro charging · drift points banking');
-    else hud.message('GREAT DRIFT', '+420 drift points');
-    const player = race.player;
+    hud.message('GREAT DRIFT', '+640 drift points');    const player = race.player;
     if (player.drifting) {
-      for (let i = 0; i < 10; i += 1) {
-        renderer.spawnDriftSmoke(player.x - Math.sin(player.angle) * (1.6 + i * 0.4), player.y, player.z - Math.cos(player.angle) * (1.6 + i * 0.4));
+      // A cloud, not a column: puffs spread wide behind the sliding car,
+      // plus skid marks arcing back along the drift line.
+      const fx = Math.sin(player.angle);
+      const fz = Math.cos(player.angle);
+      const px = Math.cos(player.angle);
+      const pz = -Math.sin(player.angle);
+      for (let i = 0; i < 16; i += 1) {
+        const back = 1.6 + i * 0.45;
+        const lat = ((i % 3) - 1) * 0.9;
+        renderer.spawnDriftSmoke(player.x - fx * back + px * lat, player.y, player.z - fz * back + pz * lat);
+      }
+      for (let i = 0; i < 12; i += 1) {
+        const back = 2 + i * 0.8;
+        renderer.laySkidMark(player.x - fx * back, player.y, player.z - fz * back, player.angle);
       }
     }
     if (player.sparks) renderer.burstSparks(player.x, player.y, player.z);
   }
-  updateCamera(0.5);
+  if (screen !== 'countdown') updateCamera(0.5);
   renderer.render();
   renderer.render();
   shotFrozen = true;

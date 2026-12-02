@@ -62,13 +62,14 @@ function simulateSeconds(world, seconds) {
 }
 
 /**
- * Pack the field around the player for a dense cover frame: three rivals
- * ahead in the camera's view, two behind, all on the target lap.
+ * Pack the field around the player for a dense cover frame: two rivals
+ * alongside (+8 m left, −6 m right), one ahead past the tunnel exit (+55 m),
+ * two behind. Offsets are metres of track progress from the player.
  */
 function clusterPack(world, targetLap) {
   const { track, player, rivals } = world;
-  const offsets = [-45, -25, 15, 30, 48];
-  const laterals = [-3.5, 2.5, -1.5, 4, 0.5];
+  const offsets = [-48, -28, 8, -6, 55];
+  const laterals = [-3.5, 2.5, -3.8, 3.8, 0.5];
   player.lap = targetLap;
   player.progress = targetLap * track.length + player.u * track.length;
   rivals.forEach(({ car }, i) => {
@@ -95,32 +96,47 @@ export function stageShot(name, world) {
   if (name === 'start') {
     return { screen: 'title', best: 0 };
   }
-  if (name === 'drift') {
-    // Neon Yard, mid-drift through the city: smoke, sparks, nitro burning.
-    simulateSeconds(world, 26);
-    clusterPack(world, 0);
-    player.drifting = true;
-    player.drift = 1;
-    player.pendingDrift = 640;
-    player.smoke = 1;
-    player.sparks = 1;
-    player.nitroActive = true;
-    player.nitro = 62;
-    return { screen: 'play', best: 0, raceSeconds: 26 };
+  if (name === 'grid') {
+    // Neon Yard, the start: six cars on the grid under the countdown lights,
+    // rain streaking through the neon. No driving — the grid is the shot.
+    // Place every car on the track first: without a sim step their x/z are
+    // still 0,0 and the meshes would stack at the world origin.
+    for (const car of world.cars) {
+      const pos = world.track.placeAt(car.u, car.lateral, new THREE.Vector3());
+      car.x = pos.x;
+      car.z = pos.z;
+      car.y = pos.y;
+      car.angle = world.track.angleAt(car.u);
+    }
+    return { screen: 'countdown', best: 0 };
   }
   if (name === 'finish') {
     // A full three-lap race, driven to the flag.
     const raceSeconds = simulateSeconds(world, 600);
     return { screen: 'results', best: world.player.driftPoints, raceSeconds };
   }
-  // Default: the cover. Mid-race pack on lap 2, full HUD, drift smoke.
+  // Default: the cover. The hairpin by the tunnel mouth (u=0.308 — the
+  // sharpest turn on the lap, 0.167 rad over 8 m, measured; the rock tunnel
+  // sits at u=0.32, so the arch fills the frame ahead). The car is at full
+  // drift lock — sideways, smoke on, nitro burning — with the pack alongside.
   simulateSeconds(world, 95);
   if (player.lap < 1) simulateSeconds(world, 60);
+  player.u = 0.308;
+  player.lateral = 0;
   clusterPack(world, 1);
+  player.heading = 0.55;
+  player.angle = track.angleAt(0.308) + player.heading;
+  player.speed = 52;
+  const coverPos = track.placeAt(player.u, player.lateral, new THREE.Vector3());
+  player.x = coverPos.x;
+  player.z = coverPos.z;
+  player.y = coverPos.y;
   player.drifting = true;
-  player.drift = 0.9;
-  player.pendingDrift = 420;
+  player.drift = 1;
+  player.pendingDrift = 640;
   player.smoke = 1;
+  player.nitro = 62;
+  player.nitroActive = true;
   return { screen: 'play', best: 0, raceSeconds: 95 };
 }
 

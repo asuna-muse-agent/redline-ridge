@@ -311,7 +311,7 @@ export function buildCarMesh(def, number, labelColor) {
   const bodyMat = new THREE.MeshLambertMaterial({ color: def.color });
   const accentMat = new THREE.MeshLambertMaterial({ color: def.accent });
   const darkMat = new THREE.MeshLambertMaterial({ color: 0x14181f });
-  const len = 4.4 * (0.92 + def.nose * 0.12);
+  const len = 4.4 * (0.85 + def.nose * 0.2);
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.62, len), bodyMat);
   body.position.y = 0.55 + def.ride * 0.2;
   body.castShadow = true;
@@ -320,20 +320,22 @@ export function buildCarMesh(def, number, labelColor) {
   nose.position.set(0, 0.48 + def.ride * 0.2, len / 2 + 0.3);
   nose.castShadow = true;
   group.add(nose);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.55, 1.7 * def.cabin), darkMat);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.45 + def.cabin * 0.2, 1.7 * def.cabin), darkMat);
   cabin.position.set(0, 1.05 + def.ride * 0.2, -0.25);
   cabin.castShadow = true;
   group.add(cabin);
   const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, len * 0.9), accentMat);
   stripe.position.set(0, 0.88 + def.ride * 0.2, 0);
   group.add(stripe);
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.55 * def.spoiler + 0.25), accentMat);
-  wing.position.set(0, 1.05 + def.ride * 0.2, -len / 2 - 0.15);
+  // The wing is the silhouette: wide and tall on the race cars (Ghost,
+  // Wasp, Bulwark), a small lip on the nimble ones (Dart, Mule).
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.5 + def.spoiler * 0.6, 0.1, 0.55 * def.spoiler + 0.25), accentMat);
+  wing.position.set(0, 1.05 + def.ride * 0.2 + def.spoiler * 0.3, -len / 2 - 0.15);
   wing.castShadow = true;
   group.add(wing);
   for (const side of [-1, 1]) {
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.4, 0.12), darkMat);
-    strut.position.set(side * 0.7, 0.82 + def.ride * 0.2, -len / 2 - 0.15);
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.4 + def.spoiler * 0.3, 0.12), darkMat);
+    strut.position.set(side * 0.7, 0.82 + def.ride * 0.2 + def.spoiler * 0.15, -len / 2 - 0.15);
     group.add(strut);
   }
   const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 12);
@@ -388,6 +390,8 @@ export function createRenderer(canvas, track) {
   scene.add(worldGroup);
   let rain = null;
   let rainVel = null;
+  let rainStreaks = null;
+  let rainStreakVel = null;
 
   function disposeGroup(group) {
     group.traverse((child) => {
@@ -416,6 +420,8 @@ export function createRenderer(canvas, track) {
     plantScenery(worldGroup, t, rng);
     rain = null;
     rainVel = null;
+    rainStreaks = null;
+    rainStreakVel = null;
     if (def.weather === 'rain') {
       const count = 1600;
       const pos = new Float32Array(count * 3);
@@ -428,8 +434,29 @@ export function createRenderer(canvas, track) {
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      rain = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x9fc4ff, size: 0.35, transparent: true, opacity: 0.7 }));
+      rain = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x9fc4ff, size: 0.5, transparent: true, opacity: 0.7 }));
       worldGroup.add(rain);
+      // Rain streaks: short vertical lines, so the rain reads in a still
+      // frame — points alone are invisible when nothing moves.
+      const streakCount = 220;
+      const spos = new Float32Array(streakCount * 6);
+      rainStreakVel = new Float32Array(streakCount);
+      for (let i = 0; i < streakCount; i += 1) {
+        const x = (Math.random() - 0.5) * 220;
+        const y = Math.random() * 60;
+        const z = (Math.random() - 0.5) * 220;
+        spos[i * 6] = x;
+        spos[i * 6 + 1] = y;
+        spos[i * 6 + 2] = z;
+        spos[i * 6 + 3] = x;
+        spos[i * 6 + 4] = y + 1.6;
+        spos[i * 6 + 5] = z;
+        rainStreakVel[i] = 40 + Math.random() * 25;
+      }
+      const sgeo = new THREE.BufferGeometry();
+      sgeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+      rainStreaks = new THREE.LineSegments(sgeo, new THREE.LineBasicMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.5 }));
+      worldGroup.add(rainStreaks);
     }
   }
 
@@ -572,6 +599,17 @@ export function createRenderer(canvas, track) {
           if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] = 60;
         }
         rain.geometry.attributes.position.needsUpdate = true;
+      }
+      if (rainStreaks) {
+        rainStreaks.position.set(player.x, 0, player.z);
+        const sarr = rainStreaks.geometry.attributes.position.array;
+        for (let i = 0; i < rainStreakVel.length; i += 1) {
+          let y = sarr[i * 6 + 1] - rainStreakVel[i] * dt;
+          if (y < 0) y = 60;
+          sarr[i * 6 + 1] = y;
+          sarr[i * 6 + 4] = y + 1.6;
+        }
+        rainStreaks.geometry.attributes.position.needsUpdate = true;
       }
     },
     render() {
