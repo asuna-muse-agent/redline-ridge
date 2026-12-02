@@ -1,0 +1,88 @@
+// The three circuits of REDLINE RIDGE. Each track is a closed loop of control
+// points [x, z, elevation] run through a Catmull-Rom curve, plus the look of
+// its world: sky, fog, ground, curbs and scenery. The shape is the memory:
+// a seaside sweeper, a mountain hairpin climb, a night-city grid.
+export const TRACKS = [
+  {
+    id: 'ember-coast',
+    name: 'Ember Coast',
+    tagline: 'Seaside sweepers at sunset — long straight, banked bowl, ocean on your left.',
+    points: [
+      [0, -420, 0], [180, -400, 0], [330, -320, 2], [420, -180, 4], [430, 0, 4],
+      [380, 160, 2], [260, 280, 0], [80, 340, 0], [-120, 330, 0], [-280, 260, 2],
+      [-400, 140, 4], [-430, -40, 2], [-380, -220, 0], [-220, -360, 0],
+    ],
+    halfWidth: 9,
+    skyTop: 0x2b4a7a,
+    skyBottom: 0xff9a3c,
+    fogColor: 0xe88a4a,
+    fogNear: 220,
+    fogFar: 900,
+    ground: 0xc2a06a,
+    grass: 0x7fae5a,
+    curbA: 0xff3b30,
+    curbB: 0xffffff,
+    road: 0x3a3f4a,
+    line: 0xffe14d,
+    scenery: 'coast',
+    weather: 'sunset',
+    difficulty: 1,
+    description: 'Sunset sweepers beside the sea. Brake late into the bowl, flat out along the shore.',
+  },
+  {
+    id: 'ridge-pass',
+    name: 'Ridge Pass',
+    tagline: 'Mountain hairpins, a rock tunnel and fog — the climb that decides the championship.',
+    points: [
+      [0, -300, 10], [150, -280, 18], [260, -180, 30], [280, -40, 38], [200, 80, 42],
+      [240, 220, 30], [120, 300, 18], [-40, 320, 8], [-180, 260, 0], [-260, 140, 6],
+      [-300, 0, 14], [-240, -140, 22], [-120, -240, 16],
+    ],
+    halfWidth: 8,
+    skyTop: 0x7fb2d9,
+    skyBottom: 0xdfeef7,
+    fogColor: 0xcfd8de,
+    fogNear: 120,
+    fogFar: 520,
+    ground: 0x6f7f5e,
+    grass: 0x5d8a4a,
+    curbA: 0xffd23c,
+    curbB: 0x222222,
+    road: 0x3d3a38,
+    line: 0xffffff,
+    scenery: 'mountain',
+    weather: 'fog',
+    difficulty: 3,
+    description: 'Hairpins stacked up the mountain, a tunnel through the rock, fog in the valleys.',
+  },
+  {
+    id: 'neon-yard',
+    name: 'Neon Yard',
+    tagline: 'Night city circuit in the rain — 90-degree corners, neon, wet reflections.',
+    points: [
+      [0, -260, 0], [260, -260, 0], [300, -120, 0], [280, 120, 0], [300, 260, 0],
+      [120, 280, 0], [-80, 260, 0], [-280, 280, 0], [-300, 80, 0], [-280, -120, 0],
+      [-300, -260, 0], [-140, -280, 0],
+    ],
+    halfWidth: 9,
+    skyTop: 0x0b1030,
+    skyBottom: 0x27355e,
+    fogColor: 0x1a2340,
+    fogNear: 160,
+    fogFar: 700,
+    ground: 0x232838,
+    grass: 0x1d2233,
+    curbA: 0x00e5ff,
+    curbB: 0xff2ea6,
+    road: 0x2c2f3a,
+    line: 0x00e5ff,
+    scenery: 'city',
+    weather: 'rain',
+    difficulty: 2,
+    description: 'Ninety-degree corners between towers. Rain on the tarmac, neon on every wall.',
+  },
+];
+
+export function trackById(id) {
+  return TRACKS.find((t) => t.id === id) || TRACKS[0];
+}
